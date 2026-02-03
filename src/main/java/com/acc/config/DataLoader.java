@@ -1,92 +1,81 @@
 package com.acc.config;
 
-import com.acc.entity.Role;
-import com.acc.entity.SuperAdmin; // Import SuperAdmin entity
-import com.acc.entity.User; // User is the base class for SuperAdmin
-import com.acc.repository.RoleRepository;
-import com.acc.repository.SuperAdminRepository; // Import SuperAdminRepository
-import com.acc.repository.UserRepository; // Used for general user checks, including username
+import com.acc.entity.*;
+import com.acc.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashSet;
+import java.math.BigDecimal;
 import java.util.Set;
-import java.util.Optional; // Import Optional for clarity
 
 @Component
 public class DataLoader implements CommandLineRunner {
 
+    private static final Logger log = LoggerFactory.getLogger(DataLoader.class);
+
     private final RoleRepository roleRepository;
-    private final UserRepository userRepository; 
+    private final UserRepository userRepository;
     private final SuperAdminRepository superAdminRepository;
+    private final ProductRepository productRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${app.admin.password}")
+    private String superAdminPassword;
+
     public DataLoader(RoleRepository roleRepository, UserRepository userRepository,
-                      SuperAdminRepository superAdminRepository, PasswordEncoder passwordEncoder) {
+                      SuperAdminRepository superAdminRepository, ProductRepository productRepository,
+                      PasswordEncoder passwordEncoder) {
         this.roleRepository = roleRepository;
         this.userRepository = userRepository;
         this.superAdminRepository = superAdminRepository;
+        this.productRepository = productRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     @Transactional
     public void run(String... args) throws Exception {
-       
-        final String ROLE_SUPER_ADMIN = "ROLE_SUPER_ADMIN";
-        final String ROLE_ADMIN = "ROLE_ADMIN";
-        final String ROLE_USER = "ROLE_USER";
-        final String ROLE_CUSTOMER = "ROLE_CUSTOMER";
+        // 1. Setup Roles
+        createRoleIfNotFound("ROLE_SUPER_ADMIN");
+        createRoleIfNotFound("ROLE_ADMIN");
+        createRoleIfNotFound("ROLE_USER");
+        createRoleIfNotFound("ROLE_CUSTOMER");
 
-       
-        createRoleIfNotFound(ROLE_SUPER_ADMIN);
-        createRoleIfNotFound(ROLE_ADMIN);
-        createRoleIfNotFound(ROLE_USER);
-        createRoleIfNotFound(ROLE_CUSTOMER);
+        // 2. Setup Super Admin
+        if (userRepository.findByUsernameWithRoles("superadmin").isEmpty()) {
+            // FIX: Use orElseThrow instead of .get() to safely handle the Optional
+            Role adminRole = roleRepository.findByName("ROLE_SUPER_ADMIN")
+                    .orElseThrow(() -> new IllegalStateException("ROLE_SUPER_ADMIN could not be found or created"));
 
-        
-        String superAdminEmail = "superadmin@example.com";
-        String superAdminUsername = "superadmin";
-        String superAdminPassword = "superadminpass"; 
+            SuperAdmin sa = new SuperAdmin();
+            sa.setUsername("superadmin");
+            sa.setEmail("superadmin@example.com");
+            sa.setPassword(passwordEncoder.encode(superAdminPassword));
+            sa.setRoles(Set.of(adminRole));
+            superAdminRepository.save(sa);
+            log.info("Super Admin created.");
+        }
 
-        
-        Optional<User> existingUser = userRepository.findByUsernameWithRoles(superAdminUsername);
-
-        if (existingUser.isEmpty()) {
-            System.out.println("Creating new Super Admin user...");
-
-           
-            Role superAdminRole = roleRepository.findByName(ROLE_SUPER_ADMIN)
-                    .orElseThrow(() -> new RuntimeException("Error: SUPER_ADMIN Role not found after creation attempt. Please ensure roles are initialized correctly."));
-
-            Set<Role> roles = new HashSet<>();
-            roles.add(superAdminRole);
-
-           
-            SuperAdmin superAdmin = new SuperAdmin();
-            superAdmin.setUsername(superAdminUsername);
-            superAdmin.setEmail(superAdminEmail);
-            superAdmin.setPassword(passwordEncoder.encode(superAdminPassword)); 
-            superAdmin.setRoles(roles);
-
-            
-            superAdminRepository.save(superAdmin);
-            System.out.println("Default Super Admin user created: Username: " + superAdminUsername + ", Email: " + superAdminEmail);
-        } else {
-            System.out.println("Super Admin user already exists with username: " + superAdminUsername);
-           
+        // 3. Setup Sample Products (Fixes empty product-list)
+        if (productRepository.count() == 0) {
+            Product p1 = new Product(null, "Fresh Apples", "Organic red apples", "apple_url",
+                    new BigDecimal("2.99"), 50, Category.FRUITS);
+            Product p2 = new Product(null, "Whole Milk", "1 Gallon Milk", "milk_url",
+                    new BigDecimal("3.50"), 20, Category.DAIRY);
+            productRepository.save(p1);
+            productRepository.save(p2);
+            log.info("Sample products seeded.");
         }
     }
 
-    
     private void createRoleIfNotFound(String roleName) {
         if (roleRepository.findByName(roleName).isEmpty()) {
             roleRepository.save(new Role(roleName));
-            System.out.println("Role created: " + roleName);
-        } else {
-            System.out.println("Role already exists: " + roleName);
         }
     }
 }

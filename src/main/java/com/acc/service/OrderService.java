@@ -9,6 +9,7 @@ public interface OrderService {
     void deleteOrder(Long id);
 	OrderDTO createOrderFromCart(Long cartId);
 	OrderDTO savePartialOrder(Long customerId, OrderDTO orderDTO);
+    void updateOrderStatus(Long id, String status);
 	List<OrderDTO> getOrdersByCustomerId(Long customerId);
 	
 	

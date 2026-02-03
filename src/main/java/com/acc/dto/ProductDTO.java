@@ -12,6 +12,7 @@ public class ProductDTO {
     private BigDecimal price;
     private Integer stockQuantity;
     private Category category;
+    private String categoryName;
     private Double discountPercentage;
     private BigDecimal discountedPrice;
     private boolean active; 
@@ -36,6 +37,8 @@ public class ProductDTO {
     public void setStockQuantity(Integer stockQuantity) { this.stockQuantity = stockQuantity; }
     public Category getCategory() { return category; }
     public void setCategory(Category category) { this.category = category; }
+    public String getCategoryName() { return categoryName; }
+    public void setCategoryName(String categoryName) { this.categoryName = categoryName; }
     public Double getDiscountPercentage() { return discountPercentage; }
     public void setDiscountPercentage(Double discountPercentage) { this.discountPercentage = discountPercentage; }
     public BigDecimal getDiscountedPrice() { return discountedPrice; }

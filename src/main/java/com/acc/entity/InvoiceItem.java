@@ -1,17 +1,15 @@
 package com.acc.entity;
 
-import java.math.BigDecimal;
-
 public class InvoiceItem {
 
     private String productName;
     private int quantity;
-    private double Price;
-    private BigDecimal discountedAmount; 
+
+
+    private double price;
 
     private double subtotal;
 
-    
     public String getProductName() {
         return productName;
     }
@@ -29,11 +27,11 @@ public class InvoiceItem {
     }
 
     public double getUnitPrice() {
-        return Price;
+        return price;
     }
 
     public void setUnitPrice(double unitPrice) {
-        this.Price = unitPrice;
+        this.price = unitPrice;
     }
 
     public double getSubtotal() {

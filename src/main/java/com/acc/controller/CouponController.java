@@ -9,10 +9,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/coupons")
@@ -30,7 +30,7 @@ public class CouponController {
     public List<CouponDto> getAllCoupons() {
         return couponService.getAllCoupons().stream()
                 .map(this::convertToDto)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @PostMapping("/validate")
@@ -40,27 +40,32 @@ public class CouponController {
     }
 
     @PostMapping
-    public ResponseEntity<CouponDto> createCoupon(@RequestBody CouponDto couponDto) {
-        Coupon coupon = convertToEntity(couponDto);
-        Coupon createdCoupon = couponService.createCoupon(coupon);
-        return ResponseEntity.ok(convertToDto(createdCoupon));
+    public ResponseEntity<Object> createCoupon(@RequestBody CouponDto couponDto) {
+        try {
+            Coupon coupon = convertToEntity(couponDto);
+            Coupon createdCoupon = couponService.createCoupon(coupon);
+            return ResponseEntity.ok(convertToDto(createdCoupon));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
+        }
     }
-    
-    
 
-
+    // Fixed @PathVariable with explicit name "id"
     @PutMapping("/{id}")
-    public ResponseEntity<CouponDto> updateCoupon(@PathVariable Long id, @RequestBody CouponDto couponDto) {
+    public ResponseEntity<Object> updateCoupon(@PathVariable("id") Long id, @RequestBody CouponDto couponDto) {
         try {
             Coupon updatedCoupon = couponService.updateCoupon(id, convertToEntity(couponDto));
             return ResponseEntity.ok(convertToDto(updatedCoupon));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }
     }
 
+    // Fixed @PathVariable with explicit name "id"
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteCoupon(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteCoupon(@PathVariable("id") Long id) {
         try {
             couponService.deleteCoupon(id);
             return ResponseEntity.noContent().build();
@@ -69,30 +74,32 @@ public class CouponController {
         }
     }
 
+    // Fixed @PathVariable with explicit name "id"
     @GetMapping("/{id}")
-    public ResponseEntity<CouponDto> getCouponById(@PathVariable Long id) {
+    public ResponseEntity<CouponDto> getCouponById(@PathVariable("id") Long id) {
         Optional<Coupon> coupon = couponService.getCouponById(id);
         return coupon.map(this::convertToDto)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    // Fixed @PathVariable with explicit name "code"
     @GetMapping("/code/{code}")
-    public ResponseEntity<CouponDto> getCouponByCode(@PathVariable String code) {
+    public ResponseEntity<CouponDto> getCouponByCode(@PathVariable("code") String code) {
         Optional<Coupon> coupon = couponService.getCouponByCode(code);
         return coupon.map(this::convertToDto)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
-    
+
     @PostMapping("/apply")
     public ResponseEntity<CouponResult> applyCoupon(@RequestBody CouponValidation request) {
         try {
             CouponResult result = couponService.validateAndApplyCoupon(request.getCouponCode(), request.getCartTotal());
             return ResponseEntity.ok(result);
         } catch (IllegalArgumentException e) {
-            // This handles cases like an invalid or expired coupon
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new CouponResult(e.getMessage(), 0.0, request.getCouponCode()));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new CouponResult(e.getMessage(), 0.0, request.getCouponCode()));
         }
     }
 

@@ -2,10 +2,7 @@ package com.acc.controller;
 
 import com.acc.dto.BulkUploadResponse;
 import com.acc.dto.ProductDTO;
-
-import com.acc.elasticsearch.entity.ProductDocument;
 import com.acc.service.ProductService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -17,14 +14,17 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
 
-    @Autowired
-    private ProductService productService;
-   
+    private final ProductService productService;
+
+    public ProductController(ProductService productService) {
+        this.productService = productService;
+    }
 
     @PostMapping
     public ResponseEntity<ProductDTO> addProduct(@Validated @RequestBody ProductDTO productDTO) {
@@ -32,20 +32,23 @@ public class ProductController {
         return new ResponseEntity<>(newProduct, HttpStatus.CREATED);
     }
 
+    // FIXED: Added ("productId")
     @PutMapping("/{productId}")
-    public ResponseEntity<ProductDTO> updateProduct(@PathVariable Long productId, @Validated @RequestBody ProductDTO productDTO) {
+    public ResponseEntity<ProductDTO> updateProduct(@PathVariable("productId") Long productId, @Validated @RequestBody ProductDTO productDTO) {
         ProductDTO updatedProduct = productService.updateProduct(productDTO, productId);
         return new ResponseEntity<>(updatedProduct, HttpStatus.OK);
     }
 
+    // FIXED: Added ("productId")
     @GetMapping("/{productId}")
-    public ResponseEntity<ProductDTO> getProductByProductId(@PathVariable Long productId) {
+    public ResponseEntity<ProductDTO> getProductByProductId(@PathVariable("productId") Long productId) {
         ProductDTO product = productService.getProductByProductId(productId);
         return new ResponseEntity<>(product, HttpStatus.OK);
     }
 
+    // FIXED: Added ("productId")
     @DeleteMapping("/{productId}")
-    public ResponseEntity<Map<String, String>> deleteProduct(@PathVariable Long productId) {
+    public ResponseEntity<Map<String, String>> deleteProduct(@PathVariable("productId") Long productId) {
         productService.deleteProduct(productId);
 
         Map<String, String> response = new HashMap<>();
@@ -62,7 +65,9 @@ public class ProductController {
 
     @PostMapping("/upload")
     public ResponseEntity<BulkUploadResponse> uploadFile(@RequestParam("file") MultipartFile file) {
-        if (file.isEmpty() || !file.getOriginalFilename().endsWith(".csv")) {
+        String fileName = Optional.ofNullable(file.getOriginalFilename()).orElse("");
+
+        if (file.isEmpty() || !fileName.toLowerCase().endsWith(".csv")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid file. Please upload a non-empty CSV file.");
         }
 
@@ -70,16 +75,16 @@ public class ProductController {
             BulkUploadResponse response = productService.saveProductsFromCsv(file);
 
             String message = String.format("CSV import complete. Total records processed: %d, Added: %d, Skipped: %d.",
-                response.getTotalRecordsProcessed(), response.getRecordsAdded(), response.getRecordsSkipped());
+                    response.getTotalRecordsProcessed(), response.getRecordsAdded(), response.getRecordsSkipped());
             response.setMessage(message);
-            
+
             return ResponseEntity.ok(response);
 
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to import products: " + e.getMessage(), e);
         }
     }
-    
+
     @PostMapping("/upload-kafka")
     public ResponseEntity<BulkUploadResponse> uploadProductsToKafka(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
@@ -88,11 +93,10 @@ public class ProductController {
 
         try {
             BulkUploadResponse response = productService.saveProductsFromCsv(file);
-            
             return ResponseEntity.accepted().body(response);
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new BulkUploadResponse("Failed to process file: " + e.getMessage(), 0, 0, 1, null));
+                    .body(new BulkUploadResponse("Failed to process file: " + e.getMessage(), 0, 0, 1, null));
         }
-    }}
-    
+    }
+}

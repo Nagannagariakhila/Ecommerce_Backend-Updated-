@@ -1,6 +1,5 @@
 package com.acc.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
@@ -26,16 +25,25 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity(prePostEnabled = true) 
+@EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
 
-    @Lazy
-    @Autowired
-    private UserDetailsService userDetailsService;
 
-    @Lazy
-    @Autowired
-    private JwtFilter jwtFilter;
+    private static final String ROLE_SUPER_ADMIN = "ROLE_SUPER_ADMIN";
+    private static final String ROLE_ADMIN = "ROLE_ADMIN";
+    private static final String ROLE_CUSTOMER = "ROLE_CUSTOMER";
+    private static final String ROLE_USER = "ROLE_USER";
+
+
+    private static final String API_PRODUCTS_WILDCARD = "/api/products/**";
+
+    private final UserDetailsService userDetailsService;
+    private final JwtFilter jwtFilter;
+
+    public SecurityConfig(@Lazy UserDetailsService userDetailsService, @Lazy JwtFilter jwtFilter) {
+        this.userDetailsService = userDetailsService;
+        this.jwtFilter = jwtFilter;
+    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -57,16 +65,13 @@ public class SecurityConfig {
 
     @Bean
     public RoleHierarchy roleHierarchy() {
-        RoleHierarchyImpl roleHierarchy = new RoleHierarchyImpl();
-        String hierarchy = "ROLE_SUPER_ADMIN > ROLE_ADMIN \n ROLE_ADMIN > ROLE_CUSTOMER \n ROLE_CUSTOMER > ROLE_USER";
-        roleHierarchy.setHierarchy(hierarchy);
-        return roleHierarchy;
-    }
-
-    private DefaultWebSecurityExpressionHandler webSecurityExpressionHandler() {
-        DefaultWebSecurityExpressionHandler expressionHandler = new DefaultWebSecurityExpressionHandler();
-        expressionHandler.setRoleHierarchy(roleHierarchy());
-        return expressionHandler;
+        return RoleHierarchyImpl.fromHierarchy("""
+                %s > %s
+                %s > %s
+                %s > %s
+                """.formatted(ROLE_SUPER_ADMIN, ROLE_ADMIN,
+                ROLE_ADMIN, ROLE_CUSTOMER,
+                ROLE_CUSTOMER, ROLE_USER));
     }
 
     @Bean
@@ -74,7 +79,8 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .withObjectPostProcessor(new ObjectPostProcessor<DefaultWebSecurityExpressionHandler>() {
                             @Override
@@ -84,63 +90,50 @@ public class SecurityConfig {
                             }
                         })
 
-                        
+                        .requestMatchers(HttpMethod.GET, API_PRODUCTS_WILDCARD).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
+
                         .requestMatchers(
-                            "/api/auth/register",
-                            "/api/auth/login",
-                            "/api/auth/otp/generate",
-                            "/api/auth/otp/verify",
-                            "/api/superadmin/register",
-                            "/api/superadmin/login",
-                            "/api/categories",
-                            "/api/products/**",
-                            "/api/customers/email/**",
-                            "/api/profiles/**"
+                                "/api/auth/register",
+                                "/api/auth/login",
+                                "/api/auth/otp/generate",
+                                "/api/auth/otp/verify",
+                                "/api/superadmin/register",
+                                "/api/superadmin/login",
+                                "/api/customers/email/**",
+                                "/api/profiles/**",
+                                "/error"
                         ).permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/api/coupons").hasAnyAuthority("ROLE_ADMIN", "ROLE_CUSTOMER")
-                        .requestMatchers(HttpMethod.POST, "/api/coupons").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/invoices").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/coupons/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/coupons/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/coupons/**").hasAuthority("ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/coupons/apply").hasAnyAuthority(ROLE_ADMIN, ROLE_CUSTOMER)
+                        .requestMatchers(HttpMethod.GET, "/api/coupons").hasAnyAuthority(ROLE_ADMIN, ROLE_CUSTOMER)
+                        .requestMatchers(HttpMethod.POST, "/api/coupons").hasAuthority(ROLE_ADMIN)
+                        .requestMatchers("/api/coupons/**").hasAuthority(ROLE_ADMIN)
 
-                        .requestMatchers(HttpMethod.POST, "/api/products").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/products/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/products/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/products/upload").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/customers/all").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/payments/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/payments/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/orders").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers("/api/auth/admin/welcome").hasAuthority("ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/products").hasAuthority(ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.PUT, API_PRODUCTS_WILDCARD).hasAuthority(ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, API_PRODUCTS_WILDCARD).hasAuthority(ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/products/upload").hasAuthority(ROLE_ADMIN)
 
-                       
-                        .requestMatchers("/api/auth/superadmin/welcome").hasAuthority("ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/superadmin/dashboard").hasAuthority("ROLE_SUPER_ADMIN")
-                        
-                        .requestMatchers(HttpMethod.PUT, "/api/superadmin/users/roles").hasAuthority("ROLE_SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/customers/all").hasAuthority(ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/orders").hasAuthority(ROLE_ADMIN)
+                        .requestMatchers("/api/auth/admin/welcome").hasAuthority(ROLE_ADMIN)
 
+                        .requestMatchers("/api/auth/superadmin/welcome").hasAuthority(ROLE_SUPER_ADMIN)
+                        .requestMatchers("/api/superadmin/dashboard").hasAuthority(ROLE_SUPER_ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/superadmin/users").hasAuthority(ROLE_SUPER_ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/superadmin/users/roles").hasAuthority(ROLE_SUPER_ADMIN)
 
-                        
-                        .requestMatchers(HttpMethod.PUT, "/api/carts/customer/*/items/*").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/carts/customer/*/items").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/carts/customer/{customerId}").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/orders/customer/**").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/orders").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/orders/customer/**").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/payments").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/addresses/**").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/addresses/**").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/addresses/**").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/customers/search").hasAnyAuthority("ROLE_ADMIN", "ROLE_SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/customers/**").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/customers/**").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/invoices").hasAuthority("ROLE_CUSTOMER")
-                        .requestMatchers(HttpMethod.PUT, "/api/profiles/**").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
-                        .requestMatchers("/api/auth/user/welcome").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN", "ROLE_USER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/reviews").hasAnyAuthority("ROLE_CUSTOMER", "ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/carts/customer/*/items/*").hasAnyAuthority(ROLE_CUSTOMER, ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/carts/customer/*/items").hasAnyAuthority(ROLE_CUSTOMER, ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/carts/customer/{customerId}").hasAnyAuthority(ROLE_CUSTOMER, ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/orders/customer/**").hasAnyAuthority(ROLE_CUSTOMER, ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/customer/**").hasAnyAuthority(ROLE_CUSTOMER, ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/payments").hasAnyAuthority(ROLE_CUSTOMER, ROLE_ADMIN)
+                        .requestMatchers("/api/auth/user/welcome").hasAnyAuthority(ROLE_CUSTOMER, ROLE_ADMIN, ROLE_USER, ROLE_SUPER_ADMIN)
 
+                        .requestMatchers(HttpMethod.POST, "/api/reviews/products/**").hasAnyAuthority(ROLE_CUSTOMER, ROLE_ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/reviews/products/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

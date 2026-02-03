@@ -26,6 +26,9 @@ public class Product {
     @Column(nullable = false)
     private Integer stockQuantity;
 
+    // REVERTED: Using standard Enum mapping
+    //@Enumerated(EnumType.STRING)
+    @Convert(converter = com.acc.config.CategoryConverter.class)
     @Column(nullable = false)
     private Category category;
 
@@ -34,6 +37,9 @@ public class Product {
 
     @Column(name = "discount_percentage")
     private Double discountPercentage = 0.0;
+
+    @Column(name = "average_rating")
+    private Double averageRating = 0.0;
 
     public Product() {}
 
@@ -47,6 +53,7 @@ public class Product {
         this.category = category;
     }
 
+    // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
@@ -59,15 +66,18 @@ public class Product {
     public void setStockQuantity(Integer stockQuantity) { this.stockQuantity = stockQuantity; }
     public Category getCategory() { return category; }
     public void setCategory(Category category) { this.category = category; }
+
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public String getRawImageUrls() { return imageUrls; }
     public void setRawImageUrls(String imageUrls) { this.imageUrls = imageUrls; }
+    public Double getAverageRating() { return averageRating; }
+    public void setAverageRating(Double averageRating) { this.averageRating = averageRating; }
+    public Double getDiscountPercentage() { return discountPercentage; }
+    public void setDiscountPercentage(Double discountPercentage) { this.discountPercentage = discountPercentage; }
 
     public List<String> getImageUrlsList() {
-        if (this.imageUrls == null || this.imageUrls.trim().isEmpty()) {
-            return Collections.emptyList();
-        }
+        if (this.imageUrls == null || this.imageUrls.trim().isEmpty()) return Collections.emptyList();
         return Arrays.asList(this.imageUrls.split(","));
     }
 
@@ -75,34 +85,9 @@ public class Product {
         this.imageUrls = (images != null && !images.isEmpty()) ? String.join(",", images) : null;
     }
 
-    public Double getDiscountPercentage() {
-        return discountPercentage;
-    }
-
-    public void setDiscountPercentage(Double discountPercentage) {
-        this.discountPercentage = discountPercentage;
-    }
-
     public BigDecimal getDiscountedPrice() {
         if (discountPercentage == null || discountPercentage <= 0) return price;
         BigDecimal discount = price.multiply(BigDecimal.valueOf(discountPercentage / 100));
-        return price.subtract(discount);
+        return price.subtract(discount).setScale(2, java.math.RoundingMode.HALF_UP);
     }
-
-	public void setCategory(String trim) {
-		
-		
-	}
-
-	public Object getProductId() {
-		
-		return null;
-	}
-
-	public void setAverageRating(double averageRating) {
-		// TODO Auto-generated method stub
-		
-	}
-
-	
 }

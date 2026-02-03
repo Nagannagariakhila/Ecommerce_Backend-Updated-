@@ -4,122 +4,101 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService; // Import UserDetailsService
-import org.springframework.security.core.userdetails.UsernameNotFoundException; // Import UsernameNotFoundException
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.List;
 
 @Component
 public class JwtFilter extends OncePerRequestFilter {
 
-    @Autowired
-    private JwtUtil jwtUtil;
+    private static final Logger log = LoggerFactory.getLogger(JwtFilter.class);
 
-    @Autowired
-    private UserDetailsService userDetailsService; 
+    private final JwtUtil jwtUtil;
+    private final UserDetailsService userDetailsService;
 
-    
-    private static final List<String> EXCLUDE_URL_PREFIXES = Arrays.asList(
-            "/api/auth/login",
-            "/api/auth/register",
-            "/api/auth/otp/generate",
-            "/api/auth/otp/verify",
-            "/api/customers/email/",
-            "/api/categories",
-            "/api/products/" 
-    );
+    public JwtFilter(JwtUtil jwtUtil, UserDetailsService userDetailsService) {
+        this.jwtUtil = jwtUtil;
+        this.userDetailsService = userDetailsService;
+    }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-            throws ServletException, IOException {
+    protected void doFilterInternal(
+            @NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response,
+            @NonNull FilterChain filterChain) throws ServletException, IOException {
 
-        String requestUri = request.getRequestURI();
-        System.out.println("DEBUG JWT Filter: Incoming Request URI: " + requestUri);
+        final String authHeader = request.getHeader("Authorization");
 
-       
-        if (EXCLUDE_URL_PREFIXES.stream().anyMatch(uriPrefix -> requestUri.startsWith(uriPrefix))) {
-            System.out.println("DEBUG JWT Filter: Skipping JWT validation for public URI: " + requestUri);
-            filterChain.doFilter(request, response);
-            return;
+        if (log.isDebugEnabled()) {
+            log.debug("Processing request URI: {}", request.getRequestURI());
         }
 
-        String authorizationHeader = request.getHeader("Authorization");
-        System.out.println("DEBUG JWT Filter: Authorization Header: " + authorizationHeader);
+        String token = extractToken(authHeader);
+        String userName = extractUsername(token);
 
-        String token = null;
-        String userName = null; 
+        // Primitive boolean evaluation for the condition
+        boolean shouldAuthenticate = userName != null && SecurityContextHolder.getContext().getAuthentication() == null;
 
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            token = authorizationHeader.substring(7);
-            System.out.println("DEBUG JWT Filter: Extracted Token (first 20 chars): " + (token.length() > 20 ? token.substring(0, 20) + "..." : token));
-            try {
-                userName = jwtUtil.extractUsername(token); 
-                System.out.println("DEBUG JWT Filter: Extracted Username/Email from Token: " + userName);
-            } catch (Exception e) {
-                System.err.println("ERROR JWT Filter: Failed to extract username/email from token: " + e.getMessage());
-               
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                return;
-            }
-        } else {
-            System.out.println("DEBUG JWT Filter: No Bearer token found in Authorization header for protected URI: " + requestUri);
-           
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
+        if (shouldAuthenticate) {
+            authenticateUser(request, token, userName);
         }
 
-        
-        if (userName != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = null;
-            try {
-               
-                userDetails = userDetailsService.loadUserByUsername(userName);
-                System.out.println("DEBUG JWT Filter: UserDetails loaded for " + userName + ": " + (userDetails != null ? userDetails.getUsername() : "null"));
-                if (userDetails != null) {
-                    System.out.println("DEBUG JWT Filter: UserDetails Authorities: " + userDetails.getAuthorities());
-                }
-            } catch (UsernameNotFoundException e) {
-                System.err.println("ERROR JWT Filter: User " + userName + " not found via UserDetailsService: " + e.getMessage());
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                return;
-            } catch (Exception e) {
-                System.err.println("ERROR JWT Filter: Exception loading UserDetails for " + userName + ": " + e.getMessage());
-                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-                return;
-            }
+        filterChain.doFilter(request, response);
+    }
 
-            if (userDetails != null && jwtUtil.validateToken(token, userDetails)) {
-                System.out.println("DEBUG JWT Filter: Token valid for user: " + userName);
+    private String extractToken(String header) {
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7);
+        }
+        return null;
+    }
+
+    private String extractUsername(String token) {
+        if (token == null) {
+            return null;
+        }
+        try {
+            return jwtUtil.extractUsername(token);
+        } catch (Exception e) {
+            log.warn("Failed to extract username from token: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private void authenticateUser(HttpServletRequest request, String token, String userName) {
+        try {
+            UserDetails userDetails = userDetailsService.loadUserByUsername(userName);
+
+            // FIXED: Explicitly convert potential boxed Boolean to a primitive boolean.
+            // This satisfies SonarQube's preference for primitive control flow expressions.
+            Boolean isValid = jwtUtil.validateToken(token, userDetails);
+            boolean isTokenValid = isValid != null && isValid;
+
+            if (isTokenValid) {
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-                System.out.println("DEBUG JWT Filter: SecurityContextHolder populated for user: " + userName);
-            } else {
-                System.out.println("DEBUG JWT Filter: Token validation failed or userDetails is null/invalid for " + userName);
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                return;
+
+                if (log.isDebugEnabled()) {
+                    log.debug("SecurityContextHolder populated for user: {}", userName);
+                }
             }
-        } else {
-            if (userName == null) {
-                System.out.println("DEBUG JWT Filter: Username extracted from token was null.");
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                return;
-            }
-            if (SecurityContextHolder.getContext().getAuthentication() != null) {
-                System.out.println("DEBUG JWT Filter: Authentication already exists in context for: " + SecurityContextHolder.getContext().getAuthentication().getName());
-               
-            }
+        } catch (UsernameNotFoundException e) {
+            log.error("User {} not found: {}", userName, e.getMessage());
+        } catch (Exception e) {
+            log.error("Authentication error for user {}: {}", userName, e.getMessage());
         }
-        filterChain.doFilter(request, response);
     }
 }

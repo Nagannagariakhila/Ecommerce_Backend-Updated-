@@ -38,7 +38,7 @@ public class CartItem {
         this.price = price;
     }
 
-   
+
     public Long getId() {
         return id;
     }
@@ -103,16 +103,16 @@ public class CartItem {
     @Override
     public String toString() {
         return "CartItem{" +
-               "id=" + id +
-               ", cartId=" + (cart != null ? cart.getId() : "null") +
-               ", productId=" + (product != null ? product.getId() : "null") +
-               ", quantity=" + quantity +
-               ", price=" + price +
-               '}';
+                "id=" + id +
+                ", cartId=" + (cart != null ? cart.getId() : "null") +
+                ", productId=" + (product != null ? product.getId() : "null") +
+                ", quantity=" + quantity +
+                ", price=" + price +
+                '}';
     }
 
-	public BigDecimal getDiscountedPrice() {
-		
-		return null;
-	}
+    public BigDecimal getDiscountedPrice() {
+
+        return null;
+    }
 }

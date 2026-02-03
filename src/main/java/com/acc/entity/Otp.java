@@ -19,8 +19,11 @@ public class Otp {
     @Column(name = "expiry_time", nullable = false)
     private LocalDateTime expiryTime;
 
-    public Otp() {}
-    
+
+    public Otp() {
+        // Required for JPA instantiation
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getEmail() { return email; }

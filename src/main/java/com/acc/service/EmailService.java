@@ -1,5 +1,7 @@
 package com.acc.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -14,6 +16,11 @@ import java.util.Map;
 
 @Service
 public class EmailService {
+
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+
+
+    private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
 
     @Value("${mailtrap.api.url}")
     private String mailtrapApiUrl;
@@ -31,7 +38,12 @@ public class EmailService {
     }
 
     public void sendEmail(String to, String subject, String body) {
+        log.info("Preparing to send email to: {}", to);
+        log.info("Email Content / OTP Code: {}", body);
         try {
+            // Log entry point for debugging
+            logger.debug("Attempting to send email to: {}", to);
+
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.set("Authorization", "Bearer " + mailtrapApiToken);
@@ -54,13 +66,16 @@ public class EmailService {
             ResponseEntity<String> response = restTemplate.postForEntity(mailtrapApiUrl, entity, String.class);
 
             if (response.getStatusCode().is2xxSuccessful()) {
-                System.out.println("Email sent successfully to " + to);
+
+                logger.info("Email sent successfully to {}", to);
             } else {
-                System.err.println("Failed to send email. Response: " + response.getBody());
+
+                logger.warn("Failed to send email to {}. Status code: {}. Response: {}",
+                        to, response.getStatusCode(), response.getBody());
             }
         } catch (Exception e) {
-            System.err.println("Error sending email: " + e.getMessage());
-            e.printStackTrace();
+
+            logger.error("Exception occurred while sending email to {}: {}", to, e.getMessage(), e);
         }
     }
 }

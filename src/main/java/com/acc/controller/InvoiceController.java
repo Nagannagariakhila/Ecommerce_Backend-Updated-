@@ -3,7 +3,6 @@ package com.acc.controller;
 import com.acc.entity.Invoice;
 import com.acc.service.InvoiceService;
 import com.itextpdf.text.DocumentException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,8 +17,12 @@ import java.io.IOException;
 @RequestMapping("/api/invoices")
 public class InvoiceController {
 
-    @Autowired
-    private InvoiceService invoiceService;
+    private final InvoiceService invoiceService;
+
+
+    public InvoiceController(InvoiceService invoiceService) {
+        this.invoiceService = invoiceService;
+    }
 
     @GetMapping("/generate/{orderCode}")
     public ResponseEntity<Invoice> generateInvoiceForOrder(@PathVariable String orderCode) {
@@ -31,23 +34,25 @@ public class InvoiceController {
     public ResponseEntity<byte[]> generatePdfInvoiceForOrder(@PathVariable String orderCode) throws DocumentException, IOException {
         Invoice invoice = invoiceService.generateInvoice(orderCode);
         byte[] pdfBytes = invoiceService.generatePdfInvoice(invoice);
+
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_PDF);
         headers.setContentDispositionFormData("inline", "invoice_" + invoice.getInvoiceNumber() + ".pdf");
         headers.setContentLength(pdfBytes.length);
+
         return ResponseEntity.ok().headers(headers).body(pdfBytes);
     }
-    
+
     @GetMapping("/generate/pdf/customer/{customerCode}")
     public ResponseEntity<byte[]> generatePdfInvoiceForCustomer(@PathVariable String customerCode) throws DocumentException, IOException {
-        // Assume you have a method in InvoiceService to generate an invoice based on customer code
         Invoice invoice = invoiceService.generateInvoiceByCustomerCode(customerCode);
         byte[] pdfBytes = invoiceService.generatePdfInvoice(invoice);
+
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_PDF);
         headers.setContentDispositionFormData("inline", "invoice_" + invoice.getInvoiceNumber() + ".pdf");
         headers.setContentLength(pdfBytes.length);
+
         return ResponseEntity.ok().headers(headers).body(pdfBytes);
     }
-    
 }

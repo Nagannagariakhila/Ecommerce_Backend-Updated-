@@ -16,21 +16,10 @@ public class CouponDto {
     private String occasion;
 
     public CouponDto() {
+        super();
     }
 
-    public CouponDto(Long id, String code, String discountType, Double discountValue, LocalDateTime startDate, LocalDateTime endDate, Double minCartValue, boolean active, Integer usageLimit, Integer timesUsed, String occasion) {
-        this.id = id;
-        this.code = code;
-        this.discountType = discountType;
-        this.discountValue = discountValue;
-        this.startDate = startDate;
-        this.endDate = endDate;
-        this.minCartValue = minCartValue;
-        this.active = active;
-        this.usageLimit = usageLimit;
-        this.timesUsed = timesUsed;
-        this.occasion = occasion;
-    }
+
 
     public Long getId() {
         return id;

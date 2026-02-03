@@ -23,58 +23,61 @@ public class Review {
     @JoinColumn(name = "customer_id")
     private Customer customer;
 
-    private int rating; // 1 to 5
+    private int rating;
     private String reviewText;
     private LocalDateTime createdAt;
-  
-    public Review() {}
 
-	public Long getId() {
-		return id;
-	}
 
-	public void setId(Long id) {
-		this.id = id;
-	}
+    public Review() {
+        // Required for JPA instantiation
+    }
 
-	public Product getProduct() {
-		return product;
-	}
+    public Long getId() {
+        return id;
+    }
 
-	public void setProduct(Product product) {
-		this.product = product;
-	}
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-	public Customer getCustomer() {
-		return customer;
-	}
+    public Product getProduct() {
+        return product;
+    }
 
-	public void setCustomer(Customer customer) {
-		this.customer = customer;
-	}
+    public void setProduct(Product product) {
+        this.product = product;
+    }
 
-	public int getRating() {
-		return rating;
-	}
+    public Customer getCustomer() {
+        return customer;
+    }
 
-	public void setRating(int rating) {
-		this.rating = rating;
-	}
+    public void setCustomer(Customer customer) {
+        this.customer = customer;
+    }
 
-	public String getReviewText() {
-		return reviewText;
-	}
+    public int getRating() {
+        return rating;
+    }
 
-	public void setReviewText(String reviewText) {
-		this.reviewText = reviewText;
-	}
+    public void setRating(int rating) {
+        this.rating = rating;
+    }
 
-	public LocalDateTime getCreatedAt() {
-		return createdAt;
-	}
+    public String getReviewText() {
+        return reviewText;
+    }
 
-	public void setCreatedAt(LocalDateTime createdAt) {
-		this.createdAt = createdAt;
-	}
-    
+    public void setReviewText(String reviewText) {
+        this.reviewText = reviewText;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
 }

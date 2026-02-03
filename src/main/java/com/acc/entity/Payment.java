@@ -1,86 +1,92 @@
 package com.acc.entity;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
 @Entity
-@Table(name = "payments") 
+@Table(name = "payments")
 public class Payment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id; 
+    private Long id;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = true)
-    @JoinColumn(name = "order_id", nullable = true) 
+    @JoinColumn(name = "order_id", nullable = true)
     private Order order;
+
     @Column(nullable = false)
-    private LocalDateTime paymentDate; 
+    private LocalDateTime paymentDate;
+
     @Column(nullable = false)
-    private BigDecimal amount; 
+    private BigDecimal amount;
+
     @Column(name = "payment_method", nullable = false)
-    private String paymentMethod; 
+    private String paymentMethod;
+
     @Column(nullable = false)
-    private String status; 
-    private String customerUsername; 
+    private String status;
+
+    private String customerUsername;
 
 
     public Payment() {
-        
+        // Required for JPA instantiation
     }
 
-	public Long getId() {
-		return id;
-	}
+    public Long getId() {
+        return id;
+    }
 
-	public void setId(Long id) {
-		this.id = id;
-	}
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-	public Order getOrder() {
-		return order;
-	}
+    public Order getOrder() {
+        return order;
+    }
 
-	public void setOrder(Order order) {
-		this.order = order;
-	}
+    public void setOrder(Order order) {
+        this.order = order;
+    }
 
-	public LocalDateTime getPaymentDate() {
-		return paymentDate;
-	}
+    public LocalDateTime getPaymentDate() {
+        return paymentDate;
+    }
 
-	public void setPaymentDate(LocalDateTime paymentDate) {
-		this.paymentDate = paymentDate;
-	}
+    public void setPaymentDate(LocalDateTime paymentDate) {
+        this.paymentDate = paymentDate;
+    }
 
-	public BigDecimal getAmount() {
-		return amount;
-	}
+    public BigDecimal getAmount() {
+        return amount;
+    }
 
-	public void setAmount(BigDecimal amount) {
-		this.amount = amount;
-	}
+    public void setAmount(BigDecimal amount) {
+        this.amount = amount;
+    }
 
-	public String getPaymentMethod() {
-		return paymentMethod;
-	}
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
 
-	public void setPaymentMethod(String paymentMethod) {
-		this.paymentMethod = paymentMethod;
-	}
+    public void setPaymentMethod(String paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
 
-	public String getStatus() {
-		return status;
-	}
+    public String getStatus() {
+        return status;
+    }
 
-	public void setStatus(String status) {
-		this.status = status;
-	}
+    public void setStatus(String status) {
+        this.status = status;
+    }
 
-	 public String getCustomerUsername() {
-	        return customerUsername;
-	    }
+    public String getCustomerUsername() {
+        return customerUsername;
+    }
 
-	    public void setCustomerUsername(String customerUsername) {
-	        this.customerUsername = customerUsername;
-	    }
-    
-
-   }
+    public void setCustomerUsername(String customerUsername) {
+        this.customerUsername = customerUsername;
+    }
+}

@@ -13,13 +13,13 @@ public class Address {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String street;
 
     @Column(nullable = false)
     private String city;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String state;
 
     @Column(nullable = false)
@@ -39,21 +39,10 @@ public class Address {
     @Column(nullable = false)
     private boolean active = true;
 
-    public Address() {}
+  public Address() {
+      super();
+  }
 
-    public Address(Long id, String street, String city, String state, String country, String zipCode, String type, Profile profile, boolean active) {
-        this.id = id;
-        this.street = street;
-        this.city = city;
-        this.state = state;
-        this.country = country;
-        this.zipCode = zipCode;
-        this.type = type;
-        this.profile = profile;
-        this.active = active;
-    }
-
-    // Getters and Setters
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

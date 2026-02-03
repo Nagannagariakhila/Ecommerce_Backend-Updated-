@@ -26,37 +26,22 @@ public class Cart {
     private LocalDateTime updatedAt;
 
     @Column(nullable = false)
-    private BigDecimal totalAmount; 
+    private BigDecimal totalAmount;
 
     @Column(nullable = false)
     private BigDecimal discountAmount;
 
     @Column(nullable = false)
-    private BigDecimal discountedAmount; 
+    private BigDecimal discountedAmount;
 
     @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CartItem> cartItems = new ArrayList<>();
 
-    public Cart() {}
-
-    public Cart(Long id, Customer customer, LocalDateTime createdAt, LocalDateTime updatedAt, BigDecimal totalAmount, BigDecimal discountAmount, BigDecimal discountedAmount, List<CartItem> cartItems) {
-        this.id = id;
-        this.customer = customer;
-        this.createdAt = createdAt;
-        this.updatedAt = updatedAt;
-        this.totalAmount = totalAmount != null ? totalAmount : BigDecimal.ZERO;
-        this.discountAmount = discountAmount != null ? discountAmount : BigDecimal.ZERO;
-        this.discountedAmount = discountedAmount != null ? discountedAmount : BigDecimal.ZERO;
-
-        if (cartItems != null) {
-            this.cartItems = new ArrayList<>(cartItems);
-            this.cartItems.forEach(item -> item.setCart(this));
-        } else {
-            this.cartItems = new ArrayList<>();
-        }
+    public Cart() {
+        super();
     }
 
-   
+
     public Long getId() { return id; }
     public Customer getCustomer() { return customer; }
     public LocalDateTime getCreatedAt() { return createdAt; }
@@ -66,7 +51,7 @@ public class Cart {
     public BigDecimal getDiscountedAmount() { return discountedAmount; }
     public List<CartItem> getCartItems() { return cartItems; }
 
-    
+
     public void setId(Long id) { this.id = id; }
     public void setCustomer(Customer customer) { this.customer = customer; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
@@ -111,7 +96,7 @@ public class Cart {
         updatedAt = LocalDateTime.now();
     }
 
-    
+
     public void recalculateTotals() {
         totalAmount = BigDecimal.ZERO;
         discountedAmount = BigDecimal.ZERO;

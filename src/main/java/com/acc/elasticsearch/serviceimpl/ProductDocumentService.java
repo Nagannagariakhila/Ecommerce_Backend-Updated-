@@ -4,8 +4,7 @@ import com.acc.elasticsearch.entity.ProductDocument;
 import com.acc.elasticsearch.repository.ProductDocumentRepository;
 import com.acc.repository.ProductRepository;
 import com.acc.entity.Product;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
@@ -13,8 +12,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 
 import java.util.List;
-import java.util.stream.Collectors;
-import java.math.BigDecimal;
 import java.util.stream.StreamSupport;
 
 @Service
@@ -22,19 +19,26 @@ public class ProductDocumentService {
 
     private static final Logger logger = LoggerFactory.getLogger(ProductDocumentService.class);
 
-    @Autowired
-    private ProductDocumentRepository productDocumentRepository;
+    private final ProductDocumentRepository productDocumentRepository;
+    private final ProductRepository productRepository;
 
-    @Autowired
-    private ProductRepository productRepository;
+    /**
+     * Constructor injection for required dependencies.
+     * Spring automatically injects these beans at runtime.
+     */
+    public ProductDocumentService(ProductDocumentRepository productDocumentRepository,
+                                  ProductRepository productRepository) {
+        this.productDocumentRepository = productDocumentRepository;
+        this.productRepository = productRepository;
+    }
 
     @Transactional(readOnly = true)
     public void saveAllProductsToElasticsearch() {
         try {
             List<Product> allProducts = productRepository.findAll();
             List<ProductDocument> elasticProducts = allProducts.stream()
-                .map(this::toProductDocument)
-                .collect(Collectors.toList());
+                    .map(this::toProductDocument)
+                    .toList();
 
             productDocumentRepository.saveAll(elasticProducts);
             logger.info("Successfully synchronized {} products to Elasticsearch.", elasticProducts.size());
@@ -43,24 +47,20 @@ public class ProductDocumentService {
         }
     }
 
-    
     public List<ProductDocument> getAllProducts() {
-        
         Iterable<ProductDocument> allProductsIterable = productDocumentRepository.findAll();
         List<ProductDocument> allProductsList = StreamSupport.stream(allProductsIterable.spliterator(), false)
-                .collect(Collectors.toList());
-        
+                .toList();
+
         logger.info("Retrieved {} products from Elasticsearch.", allProductsList.size());
         return allProductsList;
     }
 
-   
     public List<ProductDocument> searchProducts(String query) {
         PageRequest pageRequest = PageRequest.of(0, 100);
         return productDocumentRepository.findByNameOrDescription(query, query, pageRequest).getContent();
     }
 
-    
     private ProductDocument toProductDocument(Product product) {
         ProductDocument elasticProduct = new ProductDocument();
         elasticProduct.setId(product.getId());

@@ -1,4 +1,3 @@
-
 package com.acc.entity;
 
 import jakarta.persistence.*;
@@ -15,8 +14,8 @@ public class OrderItem {
     private Integer quantity;
     private BigDecimal price;
 
-    private Double discountPercentage; 
-    private BigDecimal discountedPrice; 
+    private Double discountPercentage;
+    private BigDecimal discountedPrice;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "order_id")
@@ -26,7 +25,14 @@ public class OrderItem {
     @JoinColumn(name = "product_id")
     private Product product;
 
-    public OrderItem() {}
+    /**
+     * Default constructor required by the JPA specification.
+     * It is used by the persistence provider (e.g., Hibernate) to instantiate 
+     * the entity before populating its fields via reflection.
+     */
+    public OrderItem() {
+        // Required for JPA
+    }
 
     public Long getId() {
         return id;

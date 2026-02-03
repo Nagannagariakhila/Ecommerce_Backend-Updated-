@@ -3,157 +3,131 @@ package com.acc.controller;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import com.acc.config.JwtUtil;
+import org.springframework.web.bind.annotation.*;
 import com.acc.dto.AuthRequestDTO;
 import com.acc.dto.AuthResponseDTO;
 import com.acc.dto.UserDTO;
 import com.acc.entity.User;
 import com.acc.service.AuthService;
 import com.acc.service.UserService;
-import org.springframework.dao.DataIntegrityViolationException;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
-    @Autowired
-    private AuthenticationManager authenticationManager;
-    @Autowired
-    private JwtUtil jwtUtil;
-    @Autowired
-    private UserService userService;
-    @Autowired // This was missing in your provided snippet, but assumed to be there.
-    private AuthService authService;
 
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+
+    private static final String EMAIL_KEY = "email";
+    private static final String ERROR_KEY = "error";
+
+    private final AuthenticationManager authenticationManager;
+    private final UserService userService;
+    private final AuthService authService;
+
+
+    public AuthController(AuthenticationManager authenticationManager,
+                          UserService userService,
+                          AuthService authService) {
+        this.authenticationManager = authenticationManager;
+        this.userService = userService;
+        this.authService = authService;
+    }
 
     @PostMapping("/register")
-    public ResponseEntity<?> registerUser(@Validated @RequestBody UserDTO userDto) {
+    public ResponseEntity<Map<String, Object>> registerUser(@Validated @RequestBody UserDTO userDto) {
+        log.info("Attempting to register new user with username: {}", userDto.getUsername());
+        Map<String, Object> response = new HashMap<>();
+
         try {
             User registeredUser = userService.save(userDto);
-            Map<String, Object> response = new HashMap<>();
+            log.info("User registered successfully. User ID: {}", registeredUser.getId());
+
             response.put("message", "User registered successfully.");
             response.put("userId", registeredUser.getId());
             response.put("username", registeredUser.getUsername());
-            response.put("email", registeredUser.getEmail());
+            response.put(EMAIL_KEY, registeredUser.getEmail());
 
             return new ResponseEntity<>(response, HttpStatus.CREATED);
         } catch (DataIntegrityViolationException e) {
-            return new ResponseEntity<>("Registration failed: Username or email already exists.", HttpStatus.CONFLICT);
-        } catch (IllegalArgumentException e) {
-            return new ResponseEntity<>("Registration failed: " + e.getMessage(), HttpStatus.BAD_REQUEST);
+            log.warn("Registration failed: Username or email already exists.");
+            response.put(ERROR_KEY, "Registration failed: Username or email already exists.");
+            return new ResponseEntity<>(response, HttpStatus.CONFLICT);
         } catch (Exception e) {
-            System.err.println("Error during user registration: " + e.getMessage());
-            return new ResponseEntity<>("Registration failed due to an unexpected error.", HttpStatus.INTERNAL_SERVER_ERROR);
+            log.error("Error during registration", e);
+            response.put(ERROR_KEY, e.getMessage());
+            return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> loginUser(@Validated @RequestBody AuthRequestDTO authRequestDTO) {
+    public ResponseEntity<Map<String, Object>> loginUser(@Validated @RequestBody AuthRequestDTO authRequestDTO) {
+        String email = authRequestDTO.getEmail();
+        log.info("Login Step 1: Validating credentials for: {}", email);
+
         try {
-            Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            authRequestDTO.getUsername(), authRequestDTO.getPassword()));
+            // This will trigger UserServiceImpl.loadUserByUsername and BCrypt password check
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, authRequestDTO.getPassword())
+            );
 
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-            String jwt = jwtUtil.generateToken(authentication);
+            log.info("Login Step 2: Credentials valid. Sending OTP to {}", email);
+            authService.generateAndSendOtp(email);
 
-            String role = authentication.getAuthorities().stream()
-                    .findFirst()
-                    .map(GrantedAuthority::getAuthority)
-                    .orElse("ROLE_USER");
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "OTP_REQUIRED");
+            response.put(EMAIL_KEY, email); // Used EMAIL_KEY constant here
+            response.put("message", "Credentials verified. Check your email for OTP.");
 
+            return ResponseEntity.ok(response);
 
-            UserDTO userDTO = userService.getUserByUsername(authRequestDTO.getUsername());
-
-
-            AuthResponseDTO response = new AuthResponseDTO();
-            response.setToken(jwt);
-            response.setMessage("Login successful");
-            response.setRole(role.replace("ROLE_", ""));
-            response.setUser(userDTO);
-
-            return new ResponseEntity<>(response, HttpStatus.OK);
-
+        } catch (BadCredentialsException e) {
+            log.warn("Login failed: Invalid password for {}", email);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Collections.singletonMap(ERROR_KEY, "Invalid email or password."));
         } catch (AuthenticationException e) {
-            return new ResponseEntity<>("Invalid username or password.", HttpStatus.UNAUTHORIZED);
-        } catch (Exception e) {
-            System.err.println("Error during user login: " + e.getMessage());
-            return new ResponseEntity<>("An internal error occurred during login.", HttpStatus.INTERNAL_SERVER_ERROR);
+            log.error("Authentication failed: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Collections.singletonMap(ERROR_KEY, "Authentication failed."));
         }
     }
 
+    @PostMapping("/otp/verify")
+    public ResponseEntity<AuthResponseDTO> verifyOtp(@RequestBody Map<String, String> request) {
+        String email = request.get(EMAIL_KEY);
+        String otp = request.get("otp");
+
+        try {
+            AuthResponseDTO response = authService.verifyOtp(email, otp);
+            log.info("OTP verified for user: {}", email);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.warn("OTP verification failed for {}: {}", email, e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new AuthResponseDTO(null, e.getMessage()));
+        }
+    }
 
     @GetMapping("/admin/welcome")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<String> welcomeAdmin() {
-        return new ResponseEntity<>("Welcome, Admin! You have access to administrative resources.", HttpStatus.OK);
+        return ResponseEntity.ok("Welcome, Admin!");
     }
 
     @GetMapping("/user/welcome")
     @PreAuthorize("hasAuthority('ROLE_USER')")
     public ResponseEntity<String> welcomeUser() {
-        return new ResponseEntity<>("Welcome, User! You have access to general user resources.", HttpStatus.OK);
-    }
-
-
-    @PostMapping("/otp/generate")
-    public ResponseEntity<?> generateOtp(@RequestBody Map<String, String> request) {
-        String email = request.get("email");
-        if (email == null) {
-            return ResponseEntity.badRequest().body(Collections.singletonMap("error", "Email is required."));
-        }
-        try {
-            authService.generateAndSendOtp(email);
-            return ResponseEntity.ok(Collections.singletonMap("message", "OTP sent to your email."));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
-        }
-    }
-
-    @PostMapping("/otp/verify")
-    public ResponseEntity<AuthResponseDTO> verifyOtp(@RequestBody Map<String, String> request) { // Changed return type
-        String email = request.get("email");
-        String otp = request.get("otp");
-        if (email == null || otp == null) {
-            
-            AuthResponseDTO errorResponse = new AuthResponseDTO();
-            errorResponse.setMessage("Email and OTP are required.");
-            errorResponse.setToken(null); 
-            errorResponse.setUser(null);  
-            return ResponseEntity.badRequest().body(errorResponse);
-        }
-        try {
-            
-            AuthResponseDTO response = authService.verifyOtp(email, otp);
-            return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
-            AuthResponseDTO errorResponse = new AuthResponseDTO();
-            errorResponse.setMessage(e.getMessage());
-            errorResponse.setToken(null);
-            errorResponse.setUser(null);
-            return ResponseEntity.badRequest().body(errorResponse);
-        } catch (Exception e) { 
-            AuthResponseDTO errorResponse = new AuthResponseDTO();
-            errorResponse.setMessage("An internal server error occurred during OTP verification.");
-            errorResponse.setToken(null);
-            errorResponse.setUser(null);
-            System.err.println("Error during OTP verification: " + e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
-        }
+        return ResponseEntity.ok("Welcome, User!");
     }
 }

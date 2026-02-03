@@ -1,5 +1,6 @@
 package com.acc.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -11,7 +12,10 @@ public class Coupon {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "code", unique = true, nullable = false)
     private String code;
+
     private String discountType;
     private Double discountValue;
     private LocalDateTime startDate;
@@ -22,11 +26,11 @@ public class Coupon {
     private Integer timesUsed = 0;
     private String occasion;
 
-    
+
     public Coupon() {
+        // Required by JPA
     }
 
-    // Getters and Setters
     public Long getId() {
         return id;
     }

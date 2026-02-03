@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 public class CartDTO {
     private Long id;
-    private Long customerId; 
+    private Long customerId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private BigDecimal totalAmount;
@@ -18,11 +18,11 @@ public class CartDTO {
         this.id = id;
     }
 
-    public Long getCustomerId() { 
+    public Long getCustomerId() {
         return customerId;
     }
 
-    public void setCustomerId(Long customerId) { 
+    public void setCustomerId(Long customerId) {
         this.customerId = customerId;
     }
 

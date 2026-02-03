@@ -1,12 +1,13 @@
 package com.acc.config;
 
-import com.acc.entity.Role; 
-import com.acc.entity.User; 
-
+import com.acc.entity.Role;
+import com.acc.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -17,30 +18,30 @@ import java.security.Key;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Component
 public class JwtUtil {
 
-    @Value("${jwt.secret}")
-    private String secretString;
+    private static final Logger logger = LoggerFactory.getLogger(JwtUtil.class);
+
+
+    private static final String CLAIM_AUTHORITIES = "authorities";
 
     @Value("${jwt.expiration.minutes:600}")
     private long jwtExpirationMinutes;
 
-    private final Key signingKey; 
+    private final Key signingKey;
 
-    
     public JwtUtil(@Value("${jwt.secret}") String secretString) {
-        this.secretString = secretString;
-        
         this.signingKey = Keys.hmacShaKeyFor(Base64.getDecoder().decode(secretString));
-       
-        System.out.println("JWT Secret Key (loaded from properties, Base64): " + Base64.getEncoder().encodeToString(signingKey.getEncoded()));
+
+
+        if (logger.isInfoEnabled()) {
+            logger.info("JWT Secret Key loaded successfully (Base64 length: {})",
+                    Base64.getEncoder().encodeToString(signingKey.getEncoded()).length());
+        }
     }
 
-    
-   
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
     }
@@ -56,58 +57,47 @@ public class JwtUtil {
 
     private Claims extractAllClaims(String token) {
         return Jwts.parserBuilder()
-                .setSigningKey(getSigningKeyInternal()) 
+                .setSigningKey(this.signingKey)
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
-    }
-
-   
-    private Key getSigningKeyInternal() {
-        return this.signingKey;
     }
 
     private Boolean isTokenExpired(String token) {
         return extractExpiration(token).before(new Date());
     }
 
-   
     public String generateToken(Authentication authentication) {
         Map<String, Object> claims = new HashMap<>();
+
         List<String> authorities = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toList());
-        claims.put("authorities", authorities);
+                .toList();
+        claims.put(CLAIM_AUTHORITIES, authorities);
         return createToken(claims, authentication.getName());
     }
 
-    
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
+
         List<String> authorities = userDetails.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toList());
-        claims.put("authorities", authorities);
+                .toList();
+        claims.put(CLAIM_AUTHORITIES, authorities);
         return createToken(claims, userDetails.getUsername());
     }
 
-    
     public String generateToken(User user) {
         Map<String, Object> claims = new HashMap<>();
-
-        
         if (user.getId() != null) {
             claims.put("userId", user.getId());
         }
 
-       
         List<String> roles = user.getRoles().stream()
-                .map(Role::getName) 
-                .collect(Collectors.toList());
-        claims.put("authorities", roles); 
-
-        String subject = user.getEmail(); 
-        return createToken(claims, subject);
+                .map(Role::getName)
+                .toList();
+        claims.put(CLAIM_AUTHORITIES, roles);
+        return createToken(claims, user.getEmail());
     }
 
     private String createToken(Map<String, Object> claims, String subject) {
@@ -116,8 +106,7 @@ public class JwtUtil {
                 .setSubject(subject)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
                 .setExpiration(new Date(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(jwtExpirationMinutes)))
-              
-                .signWith(getSigningKeyInternal(), SignatureAlgorithm.HS256)
+                .signWith(this.signingKey, SignatureAlgorithm.HS256)
                 .compact();
     }
 

@@ -1,7 +1,6 @@
 package com.acc.elasticsearch.controller;
 
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -13,14 +12,21 @@ import com.acc.elasticsearch.serviceimpl.ProductDocumentService;
 @RequestMapping("/api/products")
 public class ProductSearchController {
 
-    @Autowired
-    private ProductDocumentService productDocumentService;
+    private final ProductDocumentService productDocumentService;
+
+    /**
+     * Constructor-based dependency injection.
+     * Spring automatically resolves and injects ProductDocumentService.
+     */
+    public ProductSearchController(ProductDocumentService productDocumentService) {
+        this.productDocumentService = productDocumentService;
+    }
 
     @GetMapping("/search")
     public List<ProductDocument> searchProducts(@RequestParam String query) {
-        
         return productDocumentService.searchProducts(query);
     }
+
     @GetMapping("/products/all")
     public List<ProductDocument> getAllProducts() {
         return productDocumentService.getAllProducts();
